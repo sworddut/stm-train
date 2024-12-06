@@ -1,9 +1,9 @@
-trainset: ['DAVIS17', 'VOS']
+trainset: ['DAVIS17']
 valset: 'DAVIS17'
-datafreq: [5, 1]
-input_size: [240, 427]   
+datafreq: [5]
+input_size: [240, 427]     
 sampled_frames: 3        
-max_skip: [50, 10]       
+max_skip: [50]       
 samples_per_video: 1
 
 keydim: 128
@@ -31,8 +31,9 @@ loop: 10
 checkpoint: 'models'
 initial: ''
 resume: ''
-video_path: ''
-mask_path: ''
-gpu_id: 1
+video_path: '/data/zhaojian/STM-Train-encryption/Annotations/480p'
+mask_path: '/data/zhaojian/STM-Train-encryption/JPEGImages/480p'
+gpu_id: 2
 save_indexed_format: 'index'
-output_dir: 'output'
+output_dir: '/home/zhaojian/STM-Training/output'
+data_backend: 'DALI'
