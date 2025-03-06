@@ -77,7 +77,7 @@ class Davis16(BaseData):
         else:
             sample_frame = frames
 
-        frame = [np.array(Image.open(os.path.join(imgfolder, name+'.jpg'))) for name in sample_frame]
+        frame = [np.array(Image.open(os.path.join(imgfolder, name+'.png'))) for name in sample_frame]
         mask = [np.array(Image.open(os.path.join(annofolder, name+'.png'))) for name in sample_frame]
         num_obj = max([int(msk.max()) for msk in mask])
         mask = [convert_mask(msk, self.max_obj) for msk in mask]
@@ -177,7 +177,7 @@ class Davis17(BaseData):
                 else:
                     sample_frame = frames
 
-                frame = [np.array(Image.open(os.path.join(imgfolder, name+'.jpg'))) for name in sample_frame]
+                frame = [np.array(Image.open(os.path.join(imgfolder, name+'.png'))) for name in sample_frame]
                 mask = [np.array(Image.open(os.path.join(annofolder, name+'.png'))) for name in sample_frame]
                 # clear dirty data
                 for msk in mask:
@@ -214,6 +214,7 @@ class Davis17(BaseData):
             raise RuntimeError('Lack of proper transformation')
 
         try:
+            # 这里可能有问题
             frame, mask = self.transform(frame, mask)
         except Exception as exp:
             print(exp)
@@ -253,8 +254,9 @@ class DaliDavis17(Davis17):
                 1)[0]
             sample_frame.append(frames[last_sample])
 
-        frame = [np.frombuffer(open(os.path.join(imgfolder, name+'.jpg'), 'rb').read(), np.uint8) 
-                    for name in sample_frame]
+        # 假设你已经加载了图像的字节流
+        frame = [np.frombuffer(open(os.path.join(imgfolder, name + '.png'), 'rb').read(), np.uint8)
+                for name in sample_frame]
 
         mask = [np.array(Image.open(os.path.join(annofolder, name+'.png')))[:, :, None].astype(np.float32) for name in sample_frame]
         # clear dirty data

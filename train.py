@@ -71,6 +71,7 @@ def main():
     log.info('Preparing dataset')
 
     input_dim = tuple(opt.input_size)
+    print('input_dim',input_dim)
 
     train_transformer = TrainTransform(size=input_dim)
     test_transformer = TestTransform(size=input_dim)

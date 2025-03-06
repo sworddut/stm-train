@@ -190,9 +190,8 @@ class ToFloat(object):
         return imgs, annos
 
 class Rescale(object):
-
     """
-    rescale the size of image and masks
+    Rescale the size of images and masks.
     """
 
     def __init__(self, target_size):
@@ -213,7 +212,8 @@ class Rescale(object):
         pad_t = (new_height - height) // 2
 
         for id, img in enumerate(imgs):
-            canvas = np.zeros((new_height, new_width, 3), dtype=np.float32)
+            channels = img.shape[2]  # 获取原始通道数
+            canvas = np.zeros((new_height, new_width, channels), dtype=np.float32)  # 保持通道数一致
             rescaled_img = cv2.resize(img, (width, height))
             canvas[pad_t:pad_t+height, pad_l:pad_l+width, :] = rescaled_img
             imgs[id] = canvas
@@ -264,8 +264,8 @@ class ToTensor(object):
 class Normalize(object):
 
     def __init__(self):
-        self.mean = np.array([0.485, 0.456, 0.406]).reshape([1, 1, 3]).astype(np.float32)
-        self.std = np.array([0.229, 0.224, 0.225]).reshape([1, 1, 3]).astype(np.float32)
+        self.mean = np.array([0.485, 0.456, 0.406,0.406]).reshape([1, 1, 4]).astype(np.float32)
+        self.std = np.array([0.229, 0.224, 0.225,0.225]).reshape([1, 1, 4]).astype(np.float32)
 
     def __call__(self, imgs, annos):
 

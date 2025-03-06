@@ -26,53 +26,6 @@ def Soft_aggregation(ps, max_obj):
     logit = torch.log((em /(1-em)))
 
     return logit
-# 线性增加对比度
-# class ContrastAdjustmentLayer(nn.Module):
-#     def __init__(self, initial_contrast=1.0):
-#         """
-#         初始化对比度调节层
-#         :param initial_contrast: 初始对比度调节系数
-#         """
-#         super(ContrastAdjustmentLayer, self).__init__()
-#         self.contrast_factor = nn.Parameter(torch.tensor(initial_contrast, dtype=torch.float32))
-
-#     def forward(self, x):
-#         """
-#         对输入数据进行对比度调节
-#         :param x: 输入数据，形状为 (B, C, H, W)
-#         :return: 调节后的数据
-#         """
-#         mean = x.mean(dim=(2, 3), keepdim=True)  # 计算通道维度的平均值
-#         adjusted = (x - mean) * self.contrast_factor + mean
-#         return adjusted
-
-# 非线性增加对比度
-class ContrastAdjustmentLayer(nn.Module):
-    def __init__(self, initial_v=10.0):
-        """
-        初始化对数变换对比度调节层
-        :param initial_v: 初始底数参数，控制对数变换的强度
-        """
-        super(ContrastAdjustmentLayer, self).__init__()
-        # 将底数参数设置为可学习
-        self.log_base = nn.Parameter(torch.tensor(initial_v, dtype=torch.float32))
-        # 设置约束范围，防止过大或过小
-        self.min_value = 1.0  # 防止 log(v + 1) 出现负数或接近 0 的问题
-
-    def forward(self, x):
-        """
-        前向传播，对输入数据进行对数变换的对比度调节
-        :param x: 输入张量 (B, C, H, W)
-        :return: 调节后的张量
-        """
-        # 归一化到 [0, 1]
-        x = x / 255.0  # 假设输入图像像素范围是 [0, 255]
-        # 计算对数变换
-        log_base = torch.clamp(self.log_base, min=self.min_value)  # 约束底数范围
-        adjusted = torch.log1p(log_base * x) / torch.log1p(log_base + 1)
-        # 恢复到原始范围 [0, 255]
-        adjusted = adjusted * 255.0
-        return adjusted
 
 class ResBlock(nn.Module):
     def __init__(self, indim, outdim=None, stride=1):
@@ -104,7 +57,13 @@ class Encoder_M(nn.Module):
         self.conv1_bg = nn.Conv2d(1, 64, kernel_size=7, stride=2, padding=3, bias=False)
 
         resnet = models.__getattribute__(arch)(pretrained=True)
-        self.conv1 = resnet.conv1
+        # 修改第一个卷积层以支持4通道输入
+        self.conv1 = nn.Conv2d(4, 64, kernel_size=7, stride=2, padding=3, bias=False)
+        # 从预训练模型复制权重，并添加一个随机初始化的通道
+        with torch.no_grad():
+            self.conv1.weight[:, :3, :, :] = resnet.conv1.weight.clone()
+            # 使用正态分布初始化第4个通道
+            nn.init.normal_(self.conv1.weight[:, 3:, :, :], mean=0.0, std=0.01)
         self.bn1 = resnet.bn1
         self.relu = resnet.relu  # 1/2, 64
         self.maxpool = resnet.maxpool
@@ -113,8 +72,8 @@ class Encoder_M(nn.Module):
         self.res3 = resnet.layer2 # 1/8, 512
         self.res4 = resnet.layer3 # 1/16, 1024
 
-        self.register_buffer('mean', torch.FloatTensor([0.485, 0.456, 0.406]).view(1,3,1,1))
-        self.register_buffer('std', torch.FloatTensor([0.229, 0.224, 0.225]).view(1,3,1,1))
+        self.register_buffer('mean', torch.FloatTensor([0.485, 0.456, 0.406, 0.0]).view(1,4,1,1))
+        self.register_buffer('std', torch.FloatTensor([0.229, 0.224, 0.225, 1.0]).view(1,4,1,1))
 
     def forward(self, in_f, in_m, in_bg):
         # f = (in_f - self.mean) / self.std
@@ -137,7 +96,13 @@ class Encoder_Q(nn.Module):
         super(Encoder_Q, self).__init__()
 
         resnet = models.__getattribute__(arch)(pretrained=True)
-        self.conv1 = resnet.conv1
+        # 修改第一个卷积层以支持4通道输入
+        self.conv1 = nn.Conv2d(4, 64, kernel_size=7, stride=2, padding=3, bias=False)
+        # 从预训练模型复制权重，并添加一个随机初始化的通道
+        with torch.no_grad():
+            self.conv1.weight[:, :3, :, :] = resnet.conv1.weight.clone()
+            # 使用正态分布初始化第4个通道
+            nn.init.normal_(self.conv1.weight[:, 3:, :, :], mean=0.0, std=0.01)
         self.bn1 = resnet.bn1
         self.relu = resnet.relu  # 1/2, 64
         self.maxpool = resnet.maxpool
@@ -146,8 +111,8 @@ class Encoder_Q(nn.Module):
         self.res3 = resnet.layer2 # 1/8, 512
         self.res4 = resnet.layer3 # 1/16, 1024
 
-        self.register_buffer('mean', torch.FloatTensor([0.485, 0.456, 0.406]).view(1,3,1,1))
-        self.register_buffer('std', torch.FloatTensor([0.229, 0.224, 0.225]).view(1,3,1,1))
+        self.register_buffer('mean', torch.FloatTensor([0.485, 0.456, 0.406, 0.0]).view(1,4,1,1))
+        self.register_buffer('std', torch.FloatTensor([0.229, 0.224, 0.225, 1.0]).view(1,4,1,1))
 
     def forward(self, in_f):
         # f = (in_f - self.mean) / self.std
@@ -268,7 +233,6 @@ class STAN(nn.Module):
         arch = opt.arch
 
         expand = CHANNEL_EXPAND[arch]
-        self.contrast_adjustment = ContrastAdjustmentLayer()
 
         self.Encoder_M = Encoder_M(arch) 
         self.Encoder_Q = Encoder_Q(arch)
@@ -351,7 +315,6 @@ class STAN(nn.Module):
         return logit, ps
 
     def forward(self, frame, mask=None, keys=None, values=None, num_objects=None, max_obj=None):
-        frame = self.contrast_adjustment(frame)
 
         if mask is not None: # keys
             return self.memorize(frame, mask, num_objects)
