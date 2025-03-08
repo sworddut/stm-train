@@ -91,18 +91,38 @@ class Encoder_M(nn.Module):
 
         return r4, r3, r2, c1
  
+class MultiBranchEncoder(nn.Module):
+    def __init__(self):
+        super().__init__()
+        # 稀疏通道 (NC, DEP → R, A)
+        self.sparse_conv = nn.Sequential(
+            nn.Conv2d(2, 32, kernel_size=3, padding=2, dilation=2),  # **修改 padding=2**
+            nn.ReLU(inplace=True)
+        )
+        # 密集通道 (MVD, MBS → G, B)
+        self.dense_conv = nn.Sequential(
+            nn.Conv2d(2, 32, kernel_size=3, padding=1),  # **原本 padding=1 正常**
+            nn.ReLU(inplace=True)
+        )
+        # **融合通道: 7×7, stride=2, 输出通道 64**
+        self.fusion = nn.Conv2d(64, 64, kernel_size=7, stride=2, padding=3, bias=False)
+
+    def forward(self, x):
+        sparse_feat = self.sparse_conv(x[:, [0,3], :, :])  # 处理 R (NC) 和 A (DEP)
+        dense_feat = self.dense_conv(x[:, [1,2], :, :])    # 处理 G (MVD) 和 B (MBS)
+
+        # print(f"sparse_feat.shape={sparse_feat.shape}, dense_feat.shape={dense_feat.shape}")  # 🛠 调试输出
+        
+        fused = torch.cat([sparse_feat, dense_feat], dim=1)  # 确保 (B, 32, H, W)
+        return self.fusion(fused)  # **匹配 ResNet conv1**
+
+
 class Encoder_Q(nn.Module):
     def __init__(self, arch):
         super(Encoder_Q, self).__init__()
 
         resnet = models.__getattribute__(arch)(pretrained=True)
-        # 修改第一个卷积层以支持4通道输入
-        self.conv1 = nn.Conv2d(4, 64, kernel_size=7, stride=2, padding=3, bias=False)
-        # 从预训练模型复制权重，并添加一个随机初始化的通道
-        with torch.no_grad():
-            self.conv1.weight[:, :3, :, :] = resnet.conv1.weight.clone()
-            # 使用正态分布初始化第4个通道
-            nn.init.normal_(self.conv1.weight[:, 3:, :, :], mean=0.0, std=0.01)
+        self.multi_branch = MultiBranchEncoder()
         self.bn1 = resnet.bn1
         self.relu = resnet.relu  # 1/2, 64
         self.maxpool = resnet.maxpool
@@ -117,8 +137,7 @@ class Encoder_Q(nn.Module):
     def forward(self, in_f):
         # f = (in_f - self.mean) / self.std
         f = in_f
-
-        x = self.conv1(f) 
+        x = self.multi_branch(f) 
         x = self.bn1(x)
         c1 = self.relu(x)   # 1/2, 64
         x = self.maxpool(c1)  # 1/4, 64
