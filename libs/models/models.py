@@ -182,26 +182,39 @@ class Decoder(nn.Module):
         return p
 
 class Memory(nn.Module):
-    def __init__(self):
+    def __init__(self, embed_dim=128, num_heads=4):
         super(Memory, self).__init__()
- 
-    def forward(self, m_in, m_out, q_in, q_out):  # m_in: o,c,t,h,w
-        _, _, H, W = q_in.size()
-        no, centers, C = m_in.size()
-        _, _, vd = m_out.shape
- 
-        qi = q_in.view(-1, C, H*W) 
-        p = torch.bmm(m_in, qi) # no x centers x hw
-        p = p / math.sqrt(C)
-        p = torch.softmax(p, dim=1) # no x centers x hw
+        self.attention = nn.MultiheadAttention(embed_dim, num_heads)
+    
+    def forward(self, m_in, m_out, q_in, q_out):  
+        # 获取输入的尺寸
+        batch_size, _, H, W = q_in.size()  # 当前帧尺寸
+        no, centers, C = m_in.size()  # Memory Bank 特征
+        _, _, vd = m_out.shape  # Memory Bank 输出特征
 
-        mo = m_out.permute(0, 2, 1) # no x c x centers 
-        mem = torch.bmm(mo, p) # no x c x hw
-        mem = mem.view(no, vd, H, W)
+        # 1️⃣ Flatten 成 Token（每个 Token 代表 `1/16` 尺寸区域）
+        qi = q_in.view(batch_size, C, H * W).permute(2, 0, 1)  # (hw, batch, C)
+        mi = m_in.permute(1, 0, 2)  # (centers, batch, C)
 
+        # 2️⃣ 计算 `QK^T` 相似度（Multi-Head Attention 代替 `bmm`）
+        attn_output, attn_weights = self.attention(qi, mi, mi)  
+        # attn_output: (hw, batch, C)  # 这里是加权特征，不是注意力矩阵
+        # attn_weights: (batch, hw, centers)  # 这才是 QK^T 相似度矩阵
+
+        # 3️⃣ 计算加权记忆 `mem`
+        attn_weights = attn_weights.permute(0, 2, 1)  # (batch, centers, hw)
+
+        # `mo` 的形状需要和 `attn_weights` 匹配
+        mo = m_out.permute(0, 2, 1)  # (batch, c, centers)
+        mem = torch.bmm(mo, attn_weights)  # (batch, c, hw)
+
+        # 4️⃣ 还原为图像特征
+        mem = mem.view(batch_size, vd, H, W)  
+
+        # 5️⃣ 拼接 Query 的输出，得到最终 `Memory Bank` 结果
         mem_out = torch.cat([mem, q_out], dim=1)
 
-        return mem_out, p
+        return mem_out, attn_weights
 
 class KeyValue(nn.Module):
     # Not using location

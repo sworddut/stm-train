@@ -1,0 +1,18 @@
+[INFO][2025-03-18 17:09:44,709][__main__:48] Preparing dataset DAVIS17
+[INFO][2025-03-18 17:09:44,777][__main__:63] Creating model
+[INFO][2025-03-18 17:09:46,065][__main__:66] Total params: 39.19M
+[INFO][2025-03-18 17:09:48,183][__main__:83] Loading weights from checkpoint /home/zhaojian/STM-Training/models/recurrent.pth.tar
+[INFO][2025-03-18 17:09:48,471][__main__:92] Runing model on dataset DAVIS17, totally 12 videos
+[INFO][2025-03-18 17:09:57,356][__main__:129] Runing video test-outdoor-1, objects 1
+[INFO][2025-03-18 17:10:43,292][__main__:129] Runing video test-outdoor-2, objects 1
+[INFO][2025-03-18 17:11:05,090][__main__:129] Runing video test-outdoor-3, objects 1
+[INFO][2025-03-18 17:11:29,214][__main__:129] Runing video test-outdoor-4, objects 1
+[INFO][2025-03-18 17:12:04,780][__main__:129] Runing video test-outdoor-5, objects 1
+[INFO][2025-03-18 17:12:19,343][__main__:129] Runing video test-outdoor-6, objects 1
+[INFO][2025-03-18 17:12:40,563][__main__:129] Runing video test-indoor-1, objects 1
+[INFO][2025-03-18 17:13:21,407][__main__:129] Runing video test-indoor-2, objects 1
+[INFO][2025-03-18 17:13:43,328][__main__:129] Runing video test-indoor-3, objects 1
+[INFO][2025-03-18 17:14:07,244][__main__:129] Runing video test-indoor-4, objects 1
+[INFO][2025-03-18 17:14:42,186][__main__:129] Runing video test-indoor-5, objects 1
+[INFO][2025-03-18 17:14:56,110][__main__:129] Runing video test-indoor-6, objects 1
+[INFO][2025-03-18 17:15:16,989][__main__:99] Results are saved at: /home/zhaojian/STM-Training/output/DAVIS17

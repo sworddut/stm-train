@@ -29,11 +29,11 @@ correction_rate: 180
 loop: 10
 
 checkpoint: 'models'
-initial: ''
+initial: '/home/zhaojian/STM-Training/models/recurrent.pth.tar'
 resume: ''
-video_path: '/data/zhaojian/STM-Train-encryption/JPEGImages/480p'
-mask_path: '/data/zhaojian/STM-Train-encryption/Annotations/480p'
-gpu_id: 3
+video_path: '/data/zhaojian/human-vos-encryption/JPEGImages/480p'
+mask_path: '/data/zhaojian/human-vos-encryption/Annotations/480p'
+gpu_id: 2
 save_indexed_format: 'index'
 output_dir: '/home/zhaojian/STM-Training/output'
 data_backend: 'PIL'

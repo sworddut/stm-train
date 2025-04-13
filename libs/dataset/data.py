@@ -16,7 +16,7 @@ from ..utils.logger import getLogger
 
 __DATA_CONTAINER = {}
 
-ROOT = '/data/zhaojian/STM-Train-encryption'
+ROOT = '/data/zhaojian/human-vos-encryption'
 MAX_TRAINING_OBJ = 5
 MAX_TRAINING_SKIP = 100
 

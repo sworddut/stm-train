@@ -122,7 +122,7 @@ class Davis17(BaseData):
         with open(dbfile, 'r') as f:
             db = yaml.load(f, Loader=yaml.Loader)['sequences']
 
-            targetset = 'train' if train else 'val'
+            targetset = 'train' if train else 'test-dev' # 这里改测试集
             # targetset = 'training'
             self.info = db
             self.videos = [info['name'] for info in db if info['set']==targetset]
