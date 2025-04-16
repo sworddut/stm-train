@@ -29,7 +29,7 @@ correction_rate: 180
 loop: 10
 
 checkpoint: 'models'
-initial: '/home/zhaojian/STM-Training/models/recurrent.pth.tar'
+initial: ''
 resume: ''
 video_path: '/data/zhaojian/human-vos-encryption/JPEGImages/480p'
 mask_path: '/data/zhaojian/human-vos-encryption/Annotations/480p'
