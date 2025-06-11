@@ -50,44 +50,65 @@ class ResBlock(nn.Module):
          
         return x + r 
 
+# 修改后的 Encoder_M，也使用 MultiBranchEncoder 处理 in_f
 class Encoder_M(nn.Module):
     def __init__(self, arch):
         super(Encoder_M, self).__init__()
-        self.conv1_m = nn.Conv2d(1, 64, kernel_size=7, stride=2, padding=3, bias=False)
-        self.conv1_bg = nn.Conv2d(1, 64, kernel_size=7, stride=2, padding=3, bias=False)
 
         resnet = models.__getattribute__(arch)(pretrained=True)
-        # 修改第一个卷积层以支持4通道输入
-        self.conv1 = nn.Conv2d(4, 64, kernel_size=7, stride=2, padding=3, bias=False)
-        # 从预训练模型复制权重，并添加一个随机初始化的通道
-        with torch.no_grad():
-            self.conv1.weight[:, :3, :, :] = resnet.conv1.weight.clone()
-            # 使用正态分布初始化第4个通道
-            nn.init.normal_(self.conv1.weight[:, 3:, :, :], mean=0.0, std=0.01)
+
+        # 1. 使用 MultiBranchEncoder 处理主输入 in_f
+        self.multi_branch_f = MultiBranchEncoder() # 专门为 in_f 创建一个实例
+
+        # 2. 保留对辅助输入 in_m 和 in_bg 的独立卷积处理
+        #    这些卷积的输出通道数应与 multi_branch_f 的输出通道数一致 (通常是64)
+        #    并且它们的 stride 和 padding 也应匹配，以确保空间维度在融合前一致。
+        #    MultiBranchEncoder 内部的 self.fusion 是 7x7, stride=2, padding=3
+        out_channels_from_multibranch = 64 # MultiBranchEncoder.fusion 的输出通道
+        self.conv1_m = nn.Conv2d(1, out_channels_from_multibranch,
+                                 kernel_size=7, stride=2, padding=3, bias=False)
+        self.conv1_bg = nn.Conv2d(1, out_channels_from_multibranch,
+                                  kernel_size=7, stride=2, padding=3, bias=False)
+
+        # 3. 后续的 ResNet 层
         self.bn1 = resnet.bn1
-        self.relu = resnet.relu  # 1/2, 64
+        self.relu = resnet.relu
         self.maxpool = resnet.maxpool
+        self.res2 = resnet.layer1
+        self.res3 = resnet.layer2
+        self.res4 = resnet.layer3
 
-        self.res2 = resnet.layer1 # 1/4, 256
-        self.res3 = resnet.layer2 # 1/8, 512
-        self.res4 = resnet.layer3 # 1/16, 1024
-
-        self.register_buffer('mean', torch.FloatTensor([0.485, 0.456, 0.406, 0.0]).view(1,4,1,1))
-        self.register_buffer('std', torch.FloatTensor([0.229, 0.224, 0.225, 1.0]).view(1,4,1,1))
+        # 归一化参数（如果需要对 in_f 进行归一化）
+        # 注意：MultiBranchEncoder 设计时可能没有考虑输入归一化，这需要确认
+        self.register_buffer('mean_f', torch.FloatTensor([0.0177, 0.1057, 0.0970, 0.0444]).view(1,4,1,1))
+        self.register_buffer('std_f', torch.FloatTensor( [0.0636, 0.1370, 0.1179, 0.1164]).view(1,4,1,1))
+        # 假设 in_m 和 in_bg 不需要特别的 ImageNet 风格归一化，或者是单通道的0-1掩码等
 
     def forward(self, in_f, in_m, in_bg):
-        # f = (in_f - self.mean) / self.std
-        f = in_f
-        m = torch.unsqueeze(in_m, dim=1).float() # add channel dim
-        bg = torch.unsqueeze(in_bg, dim=1).float()
+        # 1. 处理主输入 in_f
+        # f = (in_f - self.mean_f) / self.std_f # 可选的归一化
+        f = in_f # 如果不归一化
+        x_f = self.multi_branch_f(f) # 输出形状 (B, 64, H/2, W/2)
 
-        x = self.conv1(f) + self.conv1_m(m) + self.conv1_bg(bg)
+        # 2. 处理辅助输入 in_m 和 in_bg
+        m = torch.unsqueeze(in_m, dim=1).float() # (B, 1, H, W)
+        bg = torch.unsqueeze(in_bg, dim=1).float() # (B, 1, H, W)
+
+        x_m = self.conv1_m(m)   # 输出形状 (B, 64, H/2, W/2)
+        x_bg = self.conv1_bg(bg) # 输出形状 (B, 64, H/2, W/2)
+
+        # 3. 融合特征
+        #    这里我们仍然使用加性融合，与原始 Encoder_M 保持一致
+        #    也可以考虑其他融合方式，例如拼接后再通过一个1x1卷积降维
+        x = x_f + x_m + x_bg
+
+        # 4. 通过后续的 ResNet 层
         x = self.bn1(x)
-        c1 = self.relu(x)   # 1/2, 64
-        x = self.maxpool(c1)  # 1/4, 64
-        r2 = self.res2(x)   # 1/4, 256
-        r3 = self.res3(r2) # 1/8, 512
-        r4 = self.res4(r3) # 1/16, 1024
+        c1 = self.relu(x)
+        x = self.maxpool(c1)
+        r2 = self.res2(x)
+        r3 = self.res3(r2)
+        r4 = self.res4(r3)
 
         return r4, r3, r2, c1
  
@@ -131,8 +152,8 @@ class Encoder_Q(nn.Module):
         self.res3 = resnet.layer2 # 1/8, 512
         self.res4 = resnet.layer3 # 1/16, 1024
 
-        self.register_buffer('mean', torch.FloatTensor([0.485, 0.456, 0.406, 0.0]).view(1,4,1,1))
-        self.register_buffer('std', torch.FloatTensor([0.229, 0.224, 0.225, 1.0]).view(1,4,1,1))
+        self.register_buffer('mean', torch.FloatTensor([0.0177, 0.1057, 0.0970, 0.0444]).view(1,4,1,1))
+        self.register_buffer('std', torch.FloatTensor( [0.0636, 0.1370, 0.1179, 0.1164]).view(1,4,1,1))
 
     def forward(self, in_f):
         # f = (in_f - self.mean) / self.std

@@ -33,7 +33,7 @@ initial: ''
 resume: ''
 video_path: '/data/zhaojian/human-vos-encryption/JPEGImages/480p'
 mask_path: '/data/zhaojian/human-vos-encryption/Annotations/480p'
-gpu_id: 2
+gpu_id: 3
 save_indexed_format: 'index'
-output_dir: '/home/zhaojian/STM-Training/output'
+output_dir: '/home/zhaojian/STM-Training/output-normalization'
 data_backend: 'PIL'
