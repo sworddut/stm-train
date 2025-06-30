@@ -6,7 +6,7 @@ sampled_frames: 3
 max_skip: [50]       
 samples_per_video: 1
 
-keydim: 128
+keydim: 512 # <-- 这里从 128 修改为 512
 valdim: 512
 arch: resnet50
 save_freq: 5
@@ -28,12 +28,12 @@ epoch_per_test: 1
 correction_rate: 180
 loop: 10
 
-checkpoint: 'models'
+checkpoint: 'models-transformer-h2-l2'
 initial: ''
 resume: ''
 video_path: '/data/zhaojian/human-vos-encryption/JPEGImages/480p'
 mask_path: '/data/zhaojian/human-vos-encryption/Annotations/480p'
 gpu_id: 3
 save_indexed_format: 'index'
-output_dir: '/home/zhaojian/STM-Training/output-normalization'
+output_dir: '/home/zhaojian/STM-Training/output-transformer-h2-l2'
 data_backend: 'PIL'
