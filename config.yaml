@@ -28,12 +28,12 @@ epoch_per_test: 1
 correction_rate: 180
 loop: 10
 
-checkpoint: 'models-transformer-h2-l2'
+checkpoint: 'models-yuanban-retrain'
 initial: ''
 resume: ''
-video_path: '/data/zhaojian/human-vos-encryption/JPEGImages/480p'
-mask_path: '/data/zhaojian/human-vos-encryption/Annotations/480p'
-gpu_id: 3
+video_path: '/data/zhaojian/DAVIS/2017/trainval-empty/JPEGImages/480p'
+mask_path: '/data/zhaojian/DAVIS/2017/trainval-empty/Annotations/480p'
+gpu_id: 2
 save_indexed_format: 'index'
-output_dir: '/home/zhaojian/STM-Training/output-transformer-h2-l2'
+output_dir: '/data/zhaojian/stm-train/output/output-yuanban-retrain'
 data_backend: 'PIL'
